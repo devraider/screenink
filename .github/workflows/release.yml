@@ -1,0 +1,77 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: --mac
+          - os: windows-latest
+            target: --win
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx electron-builder ${{ matrix.target }} --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.os }}
+          path: |
+            dist/*.dmg
+            dist/*.exe
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          prerelease=""
+          case "$TAG" in *-*) prerelease="--prerelease" ;; esac
+          cat > notes.md <<'NOTES'
+          ## Downloads
+
+          | Platform | File |
+          |---|---|
+          | macOS (Apple Silicon) | `ScreenInk-*-mac-arm64.dmg` |
+          | macOS (Intel) | `ScreenInk-*-mac-x64.dmg` |
+          | Windows 10/11 (64-bit) | `ScreenInk-*-win-x64.exe` |
+
+          ## First launch
+
+          These builds are not signed with an Apple / Microsoft certificate yet.
+
+          - **macOS:** open the .dmg, drag ScreenInk to Applications, then run
+            `xattr -dr com.apple.quarantine /Applications/ScreenInk.app` once
+            (or right-click → Open). Grant *Accessibility* (click highlighting) and
+            *Screen Recording* (screenshots) in System Settings → Privacy & Security.
+          - **Windows:** if SmartScreen appears, click *More info* → *Run anyway*.
+
+          ScreenInk has no window or toolbar: press **Alt/⌥ + Shift + D** to draw and **?** for all shortcuts.
+          NOTES
+          sed -i 's/^          //' notes.md
+          gh release create "$TAG" out/* --repo "$GITHUB_REPOSITORY" $prerelease \
+            --title "ScreenInk $TAG" --notes-file notes.md

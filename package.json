@@ -1,0 +1,73 @@
+{
+  "name": "screenink",
+  "productName": "ScreenInk",
+  "version": "1.0.0-rc.1",
+  "description": "On-screen drawing, flashlight and click highlighting — shortcuts only, on macOS, Windows and Linux.",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist:mac": "electron-builder --mac",
+    "dist:win": "electron-builder --win",
+    "dist:linux": "electron-builder --linux"
+  },
+  "build": {
+    "appId": "app.screenink",
+    "productName": "ScreenInk",
+    "files": [
+      "main.js",
+      "preload.js",
+      "overlay.html",
+      "overlay.css",
+      "overlay.js"
+    ],
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "category": "public.app-category.productivity",
+      "identity": "-",
+      "extendInfo": {
+        "LSUIElement": true
+      },
+      "hardenedRuntime": false
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "linux": {
+      "target": "AppImage",
+      "category": "Utility"
+    },
+    "artifactName": "${productName}-${version}-${os}-${arch}.${ext}",
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  },
+  "dependencies": {
+    "uiohook-napi": "^1.5.5"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  },
+  "author": "devraider",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/devraider/screenink.git"
+  }
+}
