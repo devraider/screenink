@@ -2,6 +2,7 @@
 
 Draw on your screen with no toolbar. Everything works through keyboard shortcuts, and they are the same on macOS, Windows and Linux.
 
+- Move anything you drew by dragging it
 - Freehand pen, highlighter, freehand arrow (it follows your stroke and gets an arrowhead at the end), line, rectangle, ellipse and text
 - Flashlight / spotlight that follows the cursor
 - Click highlighting (a ripple on every mouse click)
@@ -39,28 +40,28 @@ Build each platform on that platform for best results.
 
 ## Global shortcuts
 
-⌥ is Option on macOS and Alt on Windows/Linux.
+| macOS | Windows / Linux | Action |
+|---|---|---|
+| ⌃⌥D | Alt+Shift+D | Toggle draw mode (drawings stay on screen) |
+| ⌃⌥F | Alt+Shift+F | Toggle flashlight |
+| ⌃⌥↑ / ⌃⌥↓ | Alt+Shift+Up / Down | Flashlight bigger / smaller (only while the flashlight is on) |
+| ⌃⌥C | Alt+Shift+C | Toggle click highlighting |
+| ⌃⌥X | Alt+Shift+X | Clear everything |
+| ⌃⌥T | Alt+Shift+T | Timer: start / pause / resume |
+| ⌃⌥→ / ⌃⌥← | Alt+Shift+Right / Left | Timer +1 / −1 minute (only while the timer is visible; 0 = stopwatch) |
+| ⌃⌥Y | Alt+Shift+Y | Hide and reset the timer |
+| ⌃⌥S | Alt+Shift+S | Screenshot of the current screen, drawings included. Saved to the Desktop and copied to the clipboard |
+| ⌃⌥Q | Alt+Shift+Q | Quit |
 
-| Shortcut | Action |
-|---|---|
-| ⌥⇧D | Toggle draw mode (drawings stay on screen) |
-| ⌥⇧F | Toggle flashlight |
-| ⌥⇧↑ / ⌥⇧↓ | Flashlight bigger / smaller (only while the flashlight is on) |
-| ⌥⇧C | Toggle click highlighting |
-| ⌥⇧X | Clear everything |
-| ⌥⇧T | Timer: start / pause / resume |
-| ⌥⇧→ / ⌥⇧← | Timer +1 / −1 minute (only while the timer is visible; 0 = stopwatch) |
-| ⌥⇧Y | Hide and reset the timer |
-| ⌥⇧S | Screenshot of the current screen, drawings included. Saved to the Desktop and copied to the clipboard |
-| ⌥⇧Q | Quit |
+On macOS the shortcuts use Control+Option because macOS 15 and later ignore global shortcuts whose only modifiers are Option or Option+Shift, and Control+Option does not clash with macOS or common app shortcuts. While ScreenInk runs, its shortcuts are taken over system-wide, so remap any that clash with apps you use in `config.json`.
 
-You can change these in `config.json`:
+You can override any of these in `config.json` under `"shortcuts"`, using the action names `toggleDraw`, `flashlight`, `flashlightBigger`, `flashlightSmaller`, `clickHighlight`, `clear`, `timer`, `timerPlus`, `timerMinus`, `timerReset`, `screenshot` and `quit`. The file is at:
 
 - macOS: `~/Library/Application Support/ScreenInk/config.json`
 - Windows: `%APPDATA%\ScreenInk\config.json`
 - Linux: `~/.config/ScreenInk/config.json`
 
-`timerMinutes` sets the default countdown length (`0` gives a stopwatch). `screenshotDir` sets where screenshots are saved (default: Desktop). Shortcut values use [Electron accelerator syntax](https://www.electronjs.org/docs/latest/api/accelerator), e.g. `"toggleDraw": "Alt+Shift+D"`. Restart the app after editing. A bare modifier, such as Option alone, can't be used as a shortcut.
+`timerMinutes` sets the default countdown length (`0` gives a stopwatch). `screenshotDir` sets where screenshots are saved (default: Desktop). Shortcut values use [Electron accelerator syntax](https://www.electronjs.org/docs/latest/api/accelerator), e.g. `"toggleDraw": "Control+Alt+D"`. Restart the app after editing. A bare modifier, such as Option alone, can't be used as a shortcut.
 
 ## In draw mode
 
@@ -72,13 +73,14 @@ You can change these in `config.json`:
 | L | Line |
 | R | Rectangle |
 | O | Ellipse |
-| T | Text: click to place, Enter to finish, Shift+Enter for a new line |
+| V | Move: hover a drawing (the cursor turns into a hand) and drag it somewhere else. Moves can be undone too |
+| T | Text: click to place, Enter or Esc to finish, Shift+Enter for a new line. While typing, letter keys go into the text, so finish it before switching tools |
 | W / K | Whiteboard / blackboard (press again to return to the screen; each keeps its own drawings) |
 | 1–7 | Red, Yellow, Green, Blue, Purple, White, Black |
 | `[` `]` | Stroke width / text size |
 | Shift + drag | Straight at 45° / square / circle |
 | ⌘Z / Ctrl+Z | Undo (add Shift to redo) |
-| Backspace | Clear everything |
+| Backspace | Clear everything (can be undone) |
 | Esc | Exit draw mode and clear |
 | ? | Show / hide the shortcut cheat sheet |
 

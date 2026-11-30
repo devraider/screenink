@@ -70,7 +70,7 @@ jobs:
             *Screen Recording* (screenshots) in System Settings → Privacy & Security.
           - **Windows:** if SmartScreen appears, click *More info* → *Run anyway*.
 
-          ScreenInk has no window or toolbar: press **Alt/⌥ + Shift + D** to draw and **?** for all shortcuts.
+          ScreenInk has no window or toolbar: press **⌃⌥D** (Mac) or **Alt+Shift+D** (Windows) to draw and **?** for all shortcuts.
           NOTES
           sed -i 's/^          //' notes.md
           gh release create "$TAG" out/* --repo "$GITHUB_REPOSITORY" $prerelease \

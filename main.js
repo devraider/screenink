@@ -13,19 +13,23 @@ if (process.platform === 'linux') {
   if (!process.env.SCREENINK_WAYLAND) app.commandLine.appendSwitch('ozone-platform', 'x11');
 }
 
+// macOS 15+ ignores global hotkeys whose only modifiers are Option / Option+Shift,
+// so the Mac uses Control+Option (⌃⌥), which no system or common app shortcut uses.
+// Windows/Linux use Alt+Shift. Any of these can be overridden in config.json.
+const MOD = process.platform === 'darwin' ? 'Control+Alt' : 'Alt+Shift';
 const DEFAULT_SHORTCUTS = {
-  toggleDraw: 'Alt+Shift+D',
-  flashlight: 'Alt+Shift+F',
-  clickHighlight: 'Alt+Shift+C',
-  clear: 'Alt+Shift+X',
-  flashlightBigger: 'Alt+Shift+Up',
-  flashlightSmaller: 'Alt+Shift+Down',
-  timer: 'Alt+Shift+T',
-  timerPlus: 'Alt+Shift+Right',
-  timerMinus: 'Alt+Shift+Left',
-  timerReset: 'Alt+Shift+Y',
-  screenshot: 'Alt+Shift+S',
-  quit: 'Alt+Shift+Q',
+  toggleDraw: `${MOD}+D`,
+  flashlight: `${MOD}+F`,
+  clickHighlight: `${MOD}+C`,
+  clear: `${MOD}+X`,
+  flashlightBigger: `${MOD}+Up`,
+  flashlightSmaller: `${MOD}+Down`,
+  timer: `${MOD}+T`,
+  timerPlus: `${MOD}+Right`,
+  timerMinus: `${MOD}+Left`,
+  timerReset: `${MOD}+Y`,
+  screenshot: `${MOD}+S`,
+  quit: `${MOD}+Q`,
 };
 
 function loadConfig() {
@@ -37,7 +41,8 @@ function loadConfig() {
     if (e.code === 'ENOENT') {
       try {
         fs.mkdirSync(path.dirname(file), { recursive: true });
-        fs.writeFileSync(file, JSON.stringify({ shortcuts: DEFAULT_SHORTCUTS, timerMinutes: 5 }, null, 2));
+        // Only overrides go in here; defaults stay in code so they can change between versions.
+        fs.writeFileSync(file, JSON.stringify({ shortcuts: {}, timerMinutes: 5 }, null, 2));
       } catch {}
     } else {
       console.error(`config.json invalid (${file}): ${e.message}`);
@@ -52,6 +57,7 @@ function loadConfig() {
   };
 }
 
+const DEBUG = !!process.env.SCREENINK_DEBUG;
 let config;
 const state = {
   drawing: false,
@@ -169,6 +175,11 @@ function setDrawing(on) {
     const o = overlayAt(screen.getCursorScreenPoint());
     if (process.platform === 'darwin') app.focus({ steal: true });
     o?.win.focus();
+  }
+  if (DEBUG) {
+    for (const { win, display } of overlays.values()) {
+      console.log(`[draw=${on}] display ${display.id} visible=${win.isVisible()} focused=${win.isFocused()} bounds=${JSON.stringify(win.getBounds())}`);
+    }
   }
   broadcast('state', publicState());
   if (on) toast('Draw mode — ? for help · Esc to exit');
@@ -324,7 +335,7 @@ function showTimer() {
   Object.assign(t, { visible: true, running: false, elapsedBefore: 0, displayId: o?.display.id ?? null });
 }
 
-// ⌥⇧→ / ⌥⇧← : set the countdown length (shows the timer paused if it was hidden).
+// Timer +/- one minute: set the countdown length (shows the timer paused if it was hidden).
 function adjustTimer(deltaMs) {
   const t = state.timer;
   if (!t.visible) showTimer();
@@ -332,7 +343,7 @@ function adjustTimer(deltaMs) {
   broadcast('state', publicState());
 }
 
-// ⌥⇧ + arrows select text in most apps, so these are only grabbed while the
+// Modifier + arrows can clash with text selection in other apps, so these are only grabbed while the
 // flashlight / timer they adjust is actually on screen.
 const CONTEXTUAL = {
   flashlightBigger: () => state.flashlight,
@@ -359,7 +370,10 @@ function registerShortcuts() {
     if (!actions[name] || !accel || CONTEXTUAL[name]) continue;
     let ok = false;
     try {
-      ok = globalShortcut.register(accel, actions[name]);
+      ok = globalShortcut.register(accel, () => {
+        if (DEBUG) console.log(`[shortcut] ${accel} -> ${name}`);
+        actions[name]();
+      });
     } catch {}
     if (!ok) failed.push(accel);
   }

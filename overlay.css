@@ -16,6 +16,8 @@ canvas {
 }
 body.drawing #live { pointer-events: auto; cursor: default; }
 body.drawing.tool-text #live { cursor: text; }
+body.drawing.tool-move.can-grab #live { cursor: grab; }
+body.drawing.tool-move.grabbing #live { cursor: grabbing; }
 
 #text {
   position: fixed;

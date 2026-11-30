@@ -3,10 +3,10 @@
 const COLORS = ['#ff3b30', '#ffcc00', '#34c759', '#0a84ff', '#bf5af2', '#ffffff', '#111111'];
 const COLOR_NAMES = ['Red', 'Yellow', 'Green', 'Blue', 'Purple', 'White', 'Black'];
 const SIZES = [2, 3, 5, 8, 12, 18];
-const TOOL_KEYS = { p: 'pen', h: 'highlighter', a: 'arrow', l: 'line', r: 'rect', o: 'ellipse', t: 'text' };
+const TOOL_KEYS = { p: 'pen', h: 'highlighter', a: 'arrow', l: 'line', r: 'rect', o: 'ellipse', t: 'text', v: 'move' };
 const TOOL_NAMES = {
   pen: 'Pen', highlighter: 'Highlighter', arrow: 'Arrow', line: 'Line',
-  rect: 'Rectangle', ellipse: 'Ellipse', text: 'Text',
+  rect: 'Rectangle', ellipse: 'Ellipse', text: 'Text', move: 'Move',
 };
 
 const $ = (id) => document.getElementById(id);
@@ -22,10 +22,15 @@ const helpEl = $('help');
 
 let mode = { drawing: false, flashlight: false, clicks: false, radius: 140, shortcuts: {}, platform: '' };
 let tool = { tool: 'pen', color: 0, size: 2 };
+// History is kept as snapshots of the (immutable) shapes array, so adding, moving
+// and clearing are all undoable the same way.
 let shapes = [];
+let undoStack = [];
 let redoStack = [];
+let drag = null; // { before, index, orig, start } while moving a shape
 // Separate drawings for the screen and for each board, so switching back restores them.
-const pages = { screen: { shapes: [], redo: [] }, white: { shapes: [], redo: [] }, black: { shapes: [], redo: [] } };
+const emptyPage = () => ({ shapes: [], undo: [], redo: [] });
+const pages = { screen: emptyPage(), white: emptyPage(), black: emptyPage() };
 let page = 'screen';
 let myDisplayId = null;
 let current = null;
@@ -244,6 +249,7 @@ function keyLabel(accel) {
     .replace(/Alt|Option/g, mac ? '⌥' : 'Alt')
     .replace(/Shift/g, mac ? '⇧' : 'Shift')
     .replace(/CommandOrControl|CmdOrCtrl/g, mac ? '⌘' : 'Ctrl')
+    .replace(/Command|Cmd/g, '⌘')
     .replace(/Control|Ctrl/g, mac ? '⌃' : 'Ctrl')
     .replace(/Up/g, '↑').replace(/Down/g, '↓')
     .split('+').join(mac ? '' : '+');
@@ -268,6 +274,7 @@ function renderHelp() {
     </table>
     <h3>In draw mode</h3><table>
       ${row('P  H  A  L  R  O  T', 'Pen, Highlighter, Arrow (freehand), Line, Rectangle, Ellipse, Text')}
+      ${row('V', 'Move: drag any drawing to a new place')}
       ${row('1 – 7', COLOR_NAMES.join(', '))}
       ${row('[  ]', 'Stroke width / text size')}
       ${row('Shift + drag', 'Straight at 45° / square / circle')}
@@ -280,9 +287,15 @@ function renderHelp() {
 }
 
 // ---------- state ----------
+function applyToolClass() {
+  document.body.classList.toggle('tool-text', tool.tool === 'text');
+  document.body.classList.toggle('tool-move', tool.tool === 'move');
+  if (tool.tool !== 'move') document.body.classList.remove('can-grab', 'grabbing');
+}
+
 function setTool(patch, announce = true) {
   tool = { ...tool, ...patch };
-  document.body.classList.toggle('tool-text', tool.tool === 'text');
+  applyToolClass();
   if (editing) styleTextBox();
   window.ink.send('tool', tool);
   if (announce) toolToast();
@@ -294,9 +307,10 @@ function switchPage(name) {
   if (name === page) name = 'screen';
   commitText();
   endStroke();
-  pages[page] = { shapes, redo: redoStack };
+  endDrag();
+  pages[page] = { shapes, undo: undoStack, redo: redoStack };
   page = name;
-  ({ shapes, redo: redoStack } = pages[page]);
+  ({ shapes, undo: undoStack, redo: redoStack } = pages[page]);
   document.body.classList.toggle('board-white', page === 'white');
   document.body.classList.toggle('board-black', page === 'black');
   // Avoid drawing white on white / black on black.
@@ -306,25 +320,143 @@ function switchPage(name) {
   toast(PAGE_NAMES[page]);
 }
 
-function clearAll() {
-  commitText(false);
-  shapes = [];
+function commit(next) {
+  undoStack.push(shapes);
+  if (undoStack.length > 300) undoStack.shift();
+  shapes = next;
   redoStack = [];
+  renderInk();
+}
+
+// hard = forget everything (leaving draw mode); otherwise the clear can be undone.
+function clearAll(hard = false) {
+  commitText(false);
   current = null;
+  drag = null;
+  if (hard) {
+    shapes = [];
+    undoStack = [];
+    redoStack = [];
+  } else if (shapes.length) {
+    commit([]);
+  }
   renderInk();
   renderLive();
 }
 
 function undo() {
-  if (!shapes.length) return;
-  redoStack.push(shapes.pop());
+  if (!undoStack.length) return;
+  redoStack.push(shapes);
+  shapes = undoStack.pop();
   renderInk();
 }
 
 function redo() {
   if (!redoStack.length) return;
-  shapes.push(redoStack.pop());
+  undoStack.push(shapes);
+  shapes = redoStack.pop();
   renderInk();
+}
+
+// ---------- move tool: hit testing + dragging ----------
+function distToSeg(p, a, b) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const l2 = dx * dx + dy * dy;
+  const t = l2 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2)) : 0;
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
+
+function nearPolyline(p, pts, tol) {
+  if (pts.length === 1) return Math.hypot(p.x - pts[0].x, p.y - pts[0].y) <= tol;
+  for (let i = 1; i < pts.length; i++) if (distToSeg(p, pts[i - 1], pts[i]) <= tol) return true;
+  return false;
+}
+
+function textBounds(s) {
+  const c = ctx.ink;
+  c.save();
+  c.font = fontFor(s.size);
+  const lines = s.text.split('\n');
+  const w = Math.max(...lines.map((l) => c.measureText(l).width));
+  c.restore();
+  return { x: s.x, y: s.y, w, h: lines.length * fontSize(s.size) * 1.2 };
+}
+
+function hits(s, p) {
+  const tol = width(s) / 2 + 6;
+  switch (s.type) {
+    case 'pen':
+    case 'highlighter':
+      return nearPolyline(p, s.points, tol);
+    case 'arrow':
+      return nearPolyline(p, arrowPoints(s), tol + 4);
+    case 'line':
+      return distToSeg(p, s.a, s.b) <= tol;
+    case 'rect':
+      return p.x >= Math.min(s.a.x, s.b.x) - tol && p.x <= Math.max(s.a.x, s.b.x) + tol
+        && p.y >= Math.min(s.a.y, s.b.y) - tol && p.y <= Math.max(s.a.y, s.b.y) + tol;
+    case 'ellipse': {
+      const rx = Math.abs(s.b.x - s.a.x) / 2 + tol;
+      const ry = Math.abs(s.b.y - s.a.y) / 2 + tol;
+      const cx = (s.a.x + s.b.x) / 2;
+      const cy = (s.a.y + s.b.y) / 2;
+      return ((p.x - cx) / rx) ** 2 + ((p.y - cy) / ry) ** 2 <= 1;
+    }
+    case 'text': {
+      const b = textBounds(s);
+      return p.x >= b.x - 6 && p.x <= b.x + b.w + 6 && p.y >= b.y - 6 && p.y <= b.y + b.h + 6;
+    }
+  }
+  return false;
+}
+
+function hitIndex(p) {
+  for (let i = shapes.length - 1; i >= 0; i--) if (hits(shapes[i], p)) return i;
+  return -1;
+}
+
+function movedShape(s, dx, dy) {
+  const m = (pt) => ({ x: pt.x + dx, y: pt.y + dy });
+  const c = { ...s };
+  if (s.points) c.points = s.points.map(m);
+  if (s.a) c.a = m(s.a);
+  if (s.b) c.b = m(s.b);
+  if (s.type === 'text') {
+    c.x += dx;
+    c.y += dy;
+  }
+  return c;
+}
+
+function startDrag(e, p) {
+  const index = hitIndex(p);
+  if (index < 0) return;
+  layers.live.setPointerCapture(e.pointerId);
+  drag = { before: shapes, index, orig: shapes[index], start: p };
+  document.body.classList.add('grabbing');
+}
+
+function moveHover(e) {
+  const p = { x: e.clientX, y: e.clientY };
+  if (!drag) {
+    document.body.classList.toggle('can-grab', hitIndex(p) >= 0);
+    return;
+  }
+  const next = drag.before.slice();
+  next[drag.index] = movedShape(drag.orig, p.x - drag.start.x, p.y - drag.start.y);
+  shapes = next;
+  renderInk();
+}
+
+function endDrag() {
+  if (!drag) return;
+  if (shapes !== drag.before) {
+    undoStack.push(drag.before);
+    redoStack = [];
+  }
+  drag = null;
+  document.body.classList.remove('grabbing');
 }
 
 // ---------- text ----------
@@ -351,15 +483,14 @@ function startText(x, y) {
   textBox.hidden = false;
   styleTextBox();
   setTimeout(() => textBox.focus(), 0);
+  toast('Type your text — Enter or Esc to finish');
 }
 
 function commitText(keep = true) {
   if (!editing) return;
   const text = textBox.value.replace(/\s+$/, '');
   if (keep && text) {
-    shapes.push({ type: 'text', x: editing.x, y: editing.y, text, color: tool.color, size: tool.size });
-    redoStack = [];
-    renderInk();
+    commit([...shapes, { type: 'text', x: editing.x, y: editing.y, text, color: tool.color, size: tool.size }]);
   }
   editing = null;
   textBox.hidden = true;
@@ -373,8 +504,9 @@ textBox.addEventListener('keydown', (e) => {
     e.preventDefault();
     commitText();
   } else if (e.key === 'Escape') {
+    // Finish (keep) the text; tool keys work again afterwards. Empty text is dropped.
     e.preventDefault();
-    commitText(false);
+    commitText();
   }
 });
 textBox.addEventListener('blur', () => commitText());
@@ -404,6 +536,10 @@ layers.live.addEventListener('pointerdown', (e) => {
     startText(p.x, p.y);
     return;
   }
+  if (tool.tool === 'move') {
+    startDrag(e, p);
+    return;
+  }
   layers.live.setPointerCapture(e.pointerId);
   current = ['pen', 'highlighter', 'arrow'].includes(tool.tool)
     ? { type: tool.tool, color: tool.color, size: tool.size, points: [p] }
@@ -412,6 +548,10 @@ layers.live.addEventListener('pointerdown', (e) => {
 });
 
 layers.live.addEventListener('pointermove', (e) => {
+  if (mode.drawing && tool.tool === 'move') {
+    moveHover(e);
+    return;
+  }
   if (!current) return;
   const p = { x: e.clientX, y: e.clientY };
   if (current.type === 'arrow' && e.shiftKey) {
@@ -435,14 +575,18 @@ function endStroke() {
     ? pathLength(arrowPoints(s)) < 6
     : s.a && Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y) < 3;
   if (!tiny) {
-    shapes.push(s);
-    redoStack = [];
-    renderInk();
+    commit([...shapes, s]);
   }
   renderLive();
 }
-layers.live.addEventListener('pointerup', endStroke);
-layers.live.addEventListener('pointercancel', endStroke);
+layers.live.addEventListener('pointerup', () => {
+  endStroke();
+  endDrag();
+});
+layers.live.addEventListener('pointercancel', () => {
+  endStroke();
+  endDrag();
+});
 layers.live.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // ---------- keyboard (the window only gets keys in draw mode) ----------
@@ -490,10 +634,11 @@ window.ink.on('state', (s) => {
   renderTimer();
   tool = s.tool || tool;
   document.body.classList.toggle('drawing', s.drawing);
-  document.body.classList.toggle('tool-text', tool.tool === 'text');
+  applyToolClass();
   if (!s.drawing) {
     commitText();
     endStroke();
+    endDrag();
     helpEl.hidden = true;
   }
   if (s.flashlight !== wasFlash || s.flashlight) kickFx();
@@ -510,16 +655,14 @@ window.ink.on('click', (c) => {
 
 window.ink.on('tool', (t) => {
   tool = t;
-  document.body.classList.toggle('tool-text', tool.tool === 'text');
+  applyToolClass();
 });
 
 window.ink.on('clear', (d) => {
-  clearAll();
-  if (d && d.all) {
-    for (const p of Object.values(pages)) {
-      p.shapes = [];
-      p.redo = [];
-    }
+  const all = !!(d && d.all);
+  clearAll(all);
+  if (all) {
+    for (const k of Object.keys(pages)) pages[k] = emptyPage();
     if (page !== 'screen') switchPage('screen');
   }
 });
