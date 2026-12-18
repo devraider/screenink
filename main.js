@@ -28,6 +28,7 @@ const DEFAULT_SHORTCUTS = {
   timerPlus: `${MOD}+Right`,
   timerMinus: `${MOD}+Left`,
   timerReset: `${MOD}+Y`,
+  timerStop: 'Escape',
   screenshot: `${MOD}+S`,
   quit: `${MOD}+Q`,
 };
@@ -271,10 +272,10 @@ const actions = {
   timerPlus: () => adjustTimer(+60000),
   timerMinus: () => adjustTimer(-60000),
   timerReset: () => {
-    Object.assign(state.timer, { visible: false, running: false, elapsedBefore: 0 });
-    state.timer.durationMs = config.timerMinutes * 60000;
+    resetTimer();
     broadcast('state', publicState());
   },
+  timerStop: () => actions.timerReset(),
   screenshot: () => takeScreenshot(),
   quit: () => app.quit(),
 };
@@ -329,6 +330,11 @@ async function takeScreenshot() {
   }
 }
 
+function resetTimer() {
+  Object.assign(state.timer, { visible: false, running: false, elapsedBefore: 0 });
+  state.timer.durationMs = config.timerMinutes * 60000;
+}
+
 function showTimer() {
   const t = state.timer;
   const o = overlayAt(screen.getCursorScreenPoint()) || overlays.values().next().value;
@@ -350,6 +356,8 @@ const CONTEXTUAL = {
   flashlightSmaller: () => state.flashlight,
   timerPlus: () => state.timer.visible,
   timerMinus: () => state.timer.visible,
+  // Esc is only grabbed while the timer is on screen outside draw mode (in draw mode the overlay handles it).
+  timerStop: () => state.timer.visible && !state.drawing,
 };
 
 function refreshContextualShortcuts() {
@@ -384,6 +392,7 @@ function registerShortcuts() {
 }
 
 ipcMain.on('exit-draw', () => {
+  resetTimer();
   setDrawing(false);
   broadcast('clear', { all: true });
 });

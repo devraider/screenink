@@ -50,12 +50,13 @@ Build each platform on that platform for best results.
 | ⌃⌥T | Alt+Shift+T | Timer: start / pause / resume |
 | ⌃⌥→ / ⌃⌥← | Alt+Shift+Right / Left | Timer +1 / −1 minute (only while the timer is visible; 0 = stopwatch) |
 | ⌃⌥Y | Alt+Shift+Y | Hide and reset the timer |
+| Esc | Esc | Stop and hide the timer (only while the timer is visible) |
 | ⌃⌥S | Alt+Shift+S | Screenshot of the current screen, drawings included. Saved to the Desktop and copied to the clipboard |
 | ⌃⌥Q | Alt+Shift+Q | Quit |
 
 On macOS the shortcuts use Control+Option because macOS 15 and later ignore global shortcuts whose only modifiers are Option or Option+Shift, and Control+Option does not clash with macOS or common app shortcuts. While ScreenInk runs, its shortcuts are taken over system-wide, so remap any that clash with apps you use in `config.json`.
 
-You can override any of these in `config.json` under `"shortcuts"`, using the action names `toggleDraw`, `flashlight`, `flashlightBigger`, `flashlightSmaller`, `clickHighlight`, `clear`, `timer`, `timerPlus`, `timerMinus`, `timerReset`, `screenshot` and `quit`. The file is at:
+You can override any of these in `config.json` under `"shortcuts"`, using the action names `toggleDraw`, `flashlight`, `flashlightBigger`, `flashlightSmaller`, `clickHighlight`, `clear`, `timer`, `timerPlus`, `timerMinus`, `timerReset`, `timerStop`, `screenshot` and `quit`. The file is at:
 
 - macOS: `~/Library/Application Support/ScreenInk/config.json`
 - Windows: `%APPDATA%\ScreenInk\config.json`
@@ -81,7 +82,7 @@ You can override any of these in `config.json` under `"shortcuts"`, using the ac
 | Shift + drag | Straight at 45° / square / circle |
 | ⌘Z / Ctrl+Z | Undo (add Shift to redo) |
 | Backspace | Clear everything (can be undone) |
-| Esc | Exit draw mode and clear |
+| Esc | Exit draw mode, clear and stop the timer |
 | ? | Show / hide the shortcut cheat sheet |
 
 ## Platform notes

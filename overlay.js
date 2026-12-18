@@ -269,6 +269,7 @@ function renderHelp() {
       ${row(keyLabel(s.timer), 'Timer: start / pause / resume')}
       ${row(`${keyLabel(s.timerPlus)} / ${keyLabel(s.timerMinus)}`, 'Timer +1 / −1 minute (0 = stopwatch)')}
       ${row(keyLabel(s.timerReset), 'Hide and reset the timer')}
+      ${row('Esc', 'Stop and hide the timer')}
       ${row(keyLabel(s.screenshot), 'Screenshot with drawings (Desktop + clipboard)')}
       ${row(keyLabel(s.quit), 'Quit')}
     </table>
@@ -280,7 +281,7 @@ function renderHelp() {
       ${row('Shift + drag', 'Straight at 45° / square / circle')}
       ${row(`${mod}+Z  /  ${mod}+Shift+Z`, 'Undo / redo')}
       ${row('Backspace', 'Clear everything')}
-      ${row('Esc', 'Exit draw mode and clear')}
+      ${row('Esc', 'Exit draw mode, clear and stop the timer')}
       ${row('W  /  K', 'Whiteboard / blackboard (press again for the screen)')}
       ${row('?', 'Show / hide this help')}
     </table>`;
