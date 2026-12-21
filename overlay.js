@@ -34,7 +34,11 @@ const pages = { screen: emptyPage(), white: emptyPage(), black: emptyPage() };
 let page = 'screen';
 let myDisplayId = null;
 let current = null;
-let editing = null; // { x, y } while typing text
+let editing = null; // { x, y } while typing text, or { label: shape } while writing inside a rectangle / ellipse
+let shiftDown = false; // Shift from the keyboard too: mouse events alone miss Shift pressed or released mid-drag
+let lastPos = null; // last pointer position while drawing a shape
+let lastDown = null; // time and place of the last click, to spot double-clicks
+let lastTap = null; // shapes after a single-click dot, removed again if that click turns into a double-click
 let cursor = { x: -9999, y: -9999, inside: false };
 const ripples = [];
 let fxRunning = false;
@@ -154,8 +158,20 @@ function drawShape(c, s) {
       break;
     }
   }
+  if (s.label && (s.type === 'rect' || s.type === 'ellipse')) {
+    c.globalAlpha = 1;
+    c.font = fontFor(s.size);
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    const lh = fontSize(s.size) * 1.2;
+    const lines = s.label.split('\n');
+    const { x, y } = shapeCenter(s);
+    lines.forEach((line, i) => c.fillText(line, x, y + (i - (lines.length - 1) / 2) * lh));
+  }
   c.restore();
 }
+
+const shapeCenter = (s) => ({ x: (s.a.x + s.b.x) / 2, y: (s.a.y + s.b.y) / 2 });
 
 function renderInk() {
   ctx.ink.clearRect(0, 0, innerWidth, innerHeight);
@@ -267,7 +283,7 @@ function renderHelp() {
       ${row(keyLabel(s.clickHighlight), 'Highlight clicks')}
       ${row(keyLabel(s.clear), 'Clear everything')}
       ${row(keyLabel(s.timer), 'Timer: start / pause / resume')}
-      ${row(`${keyLabel(s.timerPlus)} / ${keyLabel(s.timerMinus)}`, 'Timer +1 / −1 minute (0 = stopwatch)')}
+      ${row(`${keyLabel(s.timerPlus)} / ${keyLabel(s.timerMinus)}`, 'Timer +1 / −1 minute of remaining time')}
       ${row(keyLabel(s.timerReset), 'Hide and reset the timer')}
       ${row('Esc', 'Stop and hide the timer')}
       ${row(keyLabel(s.screenshot), 'Screenshot with drawings (Desktop + clipboard)')}
@@ -279,6 +295,7 @@ function renderHelp() {
       ${row('1 – 7', COLOR_NAMES.join(', '))}
       ${row('[  ]', 'Stroke width / text size')}
       ${row('Shift + drag', 'Straight at 45° / square / circle')}
+      ${row('Double-click', 'Write inside a rectangle / ellipse')}
       ${row(`${mod}+Z  /  ${mod}+Shift+Z`, 'Undo / redo')}
       ${row('Backspace', 'Clear everything')}
       ${row('Esc', 'Exit draw mode, clear and stop the timer')}
@@ -462,18 +479,49 @@ function endDrag() {
 
 // ---------- text ----------
 function styleTextBox() {
-  textBox.style.color = COLORS[tool.color];
-  textBox.style.caretColor = COLORS[tool.color];
-  textBox.style.font = fontFor(tool.size);
+  const st = editing?.label || tool;
+  textBox.style.color = COLORS[st.color];
+  textBox.style.caretColor = COLORS[st.color];
+  textBox.style.font = fontFor(st.size);
   textBox.style.lineHeight = '1.2';
+  textBox.style.textAlign = editing?.label ? 'center' : 'left';
   autoSizeText();
 }
 
 function autoSizeText() {
   textBox.style.width = '0px';
   textBox.style.height = '0px';
-  textBox.style.width = `${textBox.scrollWidth + 4}px`;
-  textBox.style.height = `${textBox.scrollHeight}px`;
+  const w = textBox.scrollWidth + 4;
+  const h = textBox.scrollHeight;
+  textBox.style.width = `${w}px`;
+  textBox.style.height = `${h}px`;
+  if (editing?.label) {
+    // Keep the text centred in the shape while typing, as it will be drawn.
+    const { x, y } = shapeCenter(editing.label);
+    textBox.style.left = `${x - w / 2}px`;
+    textBox.style.top = `${y - h / 2}px`;
+  }
+}
+
+// Write (or edit) the text inside a rectangle / ellipse.
+function startLabel(shape) {
+  editing = { label: shape };
+  textBox.value = shape.label || '';
+  textBox.hidden = false;
+  styleTextBox();
+  setTimeout(() => {
+    textBox.focus();
+    textBox.select();
+  }, 0);
+  toast('Type inside the shape — Enter or Esc to finish');
+}
+
+function labelTarget(p) {
+  for (let i = shapes.length - 1; i >= 0; i--) {
+    const sh = shapes[i];
+    if ((sh.type === 'rect' || sh.type === 'ellipse') && hits(sh, p)) return sh;
+  }
+  return null;
 }
 
 function startText(x, y) {
@@ -490,7 +538,14 @@ function startText(x, y) {
 function commitText(keep = true) {
   if (!editing) return;
   const text = textBox.value.replace(/\s+$/, '');
-  if (keep && text) {
+  if (editing.label) {
+    const i = shapes.indexOf(editing.label);
+    if (keep && i >= 0 && text !== (editing.label.label || '')) {
+      const next = shapes.slice();
+      next[i] = { ...editing.label, label: text || undefined };
+      commit(next);
+    }
+  } else if (keep && text) {
     commit([...shapes, { type: 'text', x: editing.x, y: editing.y, text, color: tool.color, size: tool.size }]);
   }
   editing = null;
@@ -529,12 +584,28 @@ layers.live.addEventListener('pointerdown', (e) => {
   if (!mode.drawing || e.button !== 0) return;
   helpEl.hidden = true;
   const p = { x: e.clientX, y: e.clientY };
+  const now = performance.now();
+  const dbl = !!lastDown && now - lastDown.t < 450 && Math.hypot(p.x - lastDown.x, p.y - lastDown.y) < 8;
+  lastDown = dbl ? null : { t: now, ...p };
+  if (dbl && editing?.label) return; // the first click already opened the shape's text
   if (editing) {
     commitText();
     if (tool.tool === 'text') return;
   }
+  if (dbl) {
+    // Double-click: drop the dot the first click left with the pen / highlighter, then write inside the shape.
+    if (lastTap && shapes === lastTap) undo();
+    lastTap = null;
+    const target = labelTarget(p);
+    if (target) {
+      startLabel(target);
+      return;
+    }
+  }
   if (tool.tool === 'text') {
-    startText(p.x, p.y);
+    const target = labelTarget(p);
+    if (target) startLabel(target);
+    else startText(p.x, p.y);
     return;
   }
   if (tool.tool === 'move') {
@@ -555,7 +626,7 @@ layers.live.addEventListener('pointermove', (e) => {
   }
   if (!current) return;
   const p = { x: e.clientX, y: e.clientY };
-  if (current.type === 'arrow' && e.shiftKey) {
+  if (current.type === 'arrow' && (e.shiftKey || shiftDown)) {
     current.straight = true;
     current.b = snap(current.points[0], p, 'arrow');
   } else if (current.points) {
@@ -563,20 +634,39 @@ layers.live.addEventListener('pointermove', (e) => {
     const events = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
     for (const ev of events) current.points.push({ x: ev.clientX, y: ev.clientY });
   } else {
-    current.b = e.shiftKey ? snap(current.a, p, current.type) : p;
+    lastPos = p;
+    current.b = e.shiftKey || shiftDown ? snap(current.a, p, current.type) : p;
   }
   renderLive();
+});
+
+// Shift pressed or released mid-drag, without moving the mouse.
+function onShift(e) {
+  if (e.key !== 'Shift') return;
+  shiftDown = e.type === 'keydown';
+  if (current && current.a && lastPos) {
+    current.b = shiftDown ? snap(current.a, lastPos, current.type) : lastPos;
+    renderLive();
+  }
+}
+addEventListener('keydown', onShift, true);
+addEventListener('keyup', onShift, true);
+addEventListener('blur', () => {
+  shiftDown = false;
 });
 
 function endStroke() {
   if (!current) return;
   const s = current;
   current = null;
+  lastPos = null;
   const tiny = s.type === 'arrow'
     ? pathLength(arrowPoints(s)) < 6
     : s.a && Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y) < 3;
+  lastTap = null;
   if (!tiny) {
     commit([...shapes, s]);
+    if (s.points && pathLength(s.points) < 3) lastTap = shapes;
   }
   renderLive();
 }
@@ -587,6 +677,10 @@ layers.live.addEventListener('pointerup', () => {
 layers.live.addEventListener('pointercancel', () => {
   endStroke();
   endDrag();
+});
+// Keep focus in the text box: a click on the canvas must not blur it while text is being written.
+layers.live.addEventListener('mousedown', (e) => {
+  if (editing) e.preventDefault();
 });
 layers.live.addEventListener('contextmenu', (e) => e.preventDefault());
 

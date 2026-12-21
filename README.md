@@ -48,7 +48,7 @@ Build each platform on that platform for best results.
 | ⌃⌥C | Alt+Shift+C | Toggle click highlighting |
 | ⌃⌥X | Alt+Shift+X | Clear everything |
 | ⌃⌥T | Alt+Shift+T | Timer: start / pause / resume |
-| ⌃⌥→ / ⌃⌥← | Alt+Shift+Right / Left | Timer +1 / −1 minute (only while the timer is visible; 0 = stopwatch) |
+| ⌃⌥→ / ⌃⌥← | Alt+Shift+Right / Left | Timer +1 / −1 minute of remaining time (only while the timer is visible; −1 stops at 0:00, and before starting it goes down to a stopwatch) |
 | ⌃⌥Y | Alt+Shift+Y | Hide and reset the timer |
 | Esc | Esc | Stop and hide the timer (only while the timer is visible) |
 | ⌃⌥S | Alt+Shift+S | Screenshot of the current screen, drawings included. Saved to the Desktop and copied to the clipboard |
@@ -75,11 +75,12 @@ You can override any of these in `config.json` under `"shortcuts"`, using the ac
 | R | Rectangle |
 | O | Ellipse |
 | V | Move: hover a drawing (the cursor turns into a hand) and drag it somewhere else. Moves can be undone too |
-| T | Text: click to place, Enter or Esc to finish, Shift+Enter for a new line. While typing, letter keys go into the text, so finish it before switching tools |
+| T | Text: click to place (click inside a rectangle or ellipse to write in it), Enter or Esc to finish, Shift+Enter for a new line. While typing, letter keys go into the text, so finish it before switching tools |
 | W / K | Whiteboard / blackboard (press again to return to the screen; each keeps its own drawings) |
 | 1–7 | Red, Yellow, Green, Blue, Purple, White, Black |
 | `[` `]` | Stroke width / text size |
 | Shift + drag | Straight at 45° / square / circle |
+| Double-click | Write inside a rectangle or ellipse (centred, moves with the shape; double-click again to edit) |
 | ⌘Z / Ctrl+Z | Undo (add Shift to redo) |
 | Backspace | Clear everything (can be undone) |
 | Esc | Exit draw mode, clear and stop the timer |

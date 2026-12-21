@@ -341,11 +341,21 @@ function showTimer() {
   Object.assign(t, { visible: true, running: false, elapsedBefore: 0, displayId: o?.display.id ?? null });
 }
 
-// Timer +/- one minute: set the countdown length (shows the timer paused if it was hidden).
+// Timer +/- one minute of *remaining* time (shows the timer paused if it was hidden).
+// Minus stops at 0:00 (time's up); before the timer has started, going below one minute gives a stopwatch.
+// Plus on a stopwatch, or once time is up, starts a fresh minute from now.
 function adjustTimer(deltaMs) {
   const t = state.timer;
   if (!t.visible) showTimer();
-  t.durationMs = Math.min(180 * 60000, Math.max(0, t.durationMs + deltaMs));
+  const elapsed = t.elapsedBefore + (t.running ? Date.now() - t.startedAt : 0);
+  const remaining = t.durationMs - elapsed;
+  if (deltaMs > 0) {
+    t.durationMs = (t.durationMs === 0 || remaining < 0 ? elapsed : t.durationMs) + deltaMs;
+  } else if (t.durationMs > 0) {
+    if (remaining > -deltaMs) t.durationMs += deltaMs;
+    else t.durationMs = elapsed === 0 ? 0 : elapsed;
+  }
+  t.durationMs = Math.min(elapsed + 180 * 60000, t.durationMs);
   broadcast('state', publicState());
 }
 

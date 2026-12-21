@@ -1,7 +1,7 @@
 {
   "name": "screenink",
   "productName": "ScreenInk",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "On-screen drawing, flashlight and click highlighting — shortcuts only, on macOS, Windows and Linux.",
   "main": "main.js",
   "private": true,
