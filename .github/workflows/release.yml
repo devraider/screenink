@@ -71,6 +71,10 @@ jobs:
           - **Windows:** if SmartScreen appears, click *More info* → *Run anyway*.
 
           ScreenInk has no window or toolbar: press **⌃⌥D** (Mac) or **Alt+Shift+D** (Windows) to draw and **?** for all shortcuts.
+
+          ## Code signing policy and privacy
+
+          See the [code signing policy](https://github.com/devraider/screenink#code-signing-policy) and [privacy statement](https://github.com/devraider/screenink#privacy). ScreenInk does not send any data over the network. Licensed under [MIT](https://github.com/devraider/screenink/blob/main/LICENSE).
           NOTES
           sed -i 's/^          //' notes.md
           gh release create "$TAG" out/* --repo "$GITHUB_REPOSITORY" $prerelease \
