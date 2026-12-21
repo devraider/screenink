@@ -91,3 +91,20 @@ You can override any of these in `config.json` under `"shortcuts"`, using the ac
 - **macOS:** screenshots need the *Screen Recording* permission. Click highlighting needs the *Accessibility* permission (System Settings → Privacy & Security → Accessibility → add ScreenInk). Grant it again after installing a new build.
 - **Windows:** works out of the box.
 - **Linux:** a compositing window manager is required for transparency. On Wayland the app runs through XWayland. Set `SCREENINK_WAYLAND=1` to try native Wayland, but global shortcuts may not work there.
+
+## Code signing policy
+
+Windows builds are signed for free. Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+- Committers and reviewers: [members of this repository](https://github.com/devraider/screenink/graphs/contributors)
+- Approvers: [owners](https://github.com/devraider)
+
+Every release is built from this repository's source by GitHub Actions, and each signing request is approved by hand.
+
+## Privacy
+
+This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. Screenshots are only saved to your own computer and copied to the clipboard.
+
+## License
+
+[MIT](LICENSE)

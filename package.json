@@ -3,6 +3,7 @@
   "productName": "ScreenInk",
   "version": "1.0.3",
   "description": "On-screen drawing, flashlight and click highlighting — shortcuts only, on macOS, Windows and Linux.",
+  "license": "MIT",
   "main": "main.js",
   "private": true,
   "scripts": {
