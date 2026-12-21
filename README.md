@@ -94,7 +94,7 @@ You can override any of these in `config.json` under `"shortcuts"`, using the ac
 
 ## Code signing policy
 
-Windows builds are signed for free. Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+Windows builds are being set up for free code signing (not signed yet). Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
 
 - Committers and reviewers: [members of this repository](https://github.com/devraider/screenink/graphs/contributors)
 - Approvers: [owners](https://github.com/devraider)
